@@ -1,66 +1,54 @@
-\chapter{Výsledky studentské práce}
+\chapter{Realizace dopravníkového pásu}
 
-Praktická část a výsledky studentské práce vhodně rozdělené do částí.
+V této kapitole je popsán návrh a praktická realizace úpravy komerčního běžeckého pásu za účelem jeho integrace do průmyslového řídicího systému B\&R PLC. Původní ovládání pomocí infračerveného (IR) dálkového ovladače bylo zachováno a paralelně rozšířeno o bezdrátovou komunikaci v pásmu \SI{2.4}{\GHz}. Pro přenos řídicích povelů byly využity mikrokontroléry Wemos D1 Mini s integrovaným Wi-Fi čipem ESP8266 a anténou, komunikující prostřednictvím nízkolatenčního protokolu ESP-NOW.
 
-\section{Realizace dopravníkového pásu}
-V této sekci se zabývám navrženou a aplikovanou úpravou funkčního běžeckého pásu, ovládaného pomocí IR dálkového ovladače, jehož funkce je zachována a rozšířena více odolnou bezdrátovou komunikací 2.4 Ghz. (upravit) K tomu byly využity mikrokontroléry s integrovaným WiFi modulem a anténou. 
-\subsection{Identifikace typu komunikace}
-Pro identifikaci výrobcem použité IR komunikace (upravit), bylo potřeba použít přijímač.  
-\subsection{Bezdrátová komunikace}
-Pomocí Logic analyzéru si lze snadno ověřit přijímaný signál na diodě (doplnit)..., výstupem je správně identifikovaný signál povelující zapnutí nebo vypnutí zařízení, \emph{0xEA15FF00}, dle komunikačního protokolu NEC na obrázku \ref{fig:nec_ident}.
+\section{Analýza a identifikace řídicího protokolu}
+
+Pro integraci cizího zařízení bez dostupné komunikační dokumentace bylo nutné nejprve provést reverzní inženýrství původního dálkového ovládání. Za tímto účelem byl sestaven měřicí přípravek s infračerveným přijímačem VS1838B (pracujícím na nosné frekvenci \SI{38}{\kHz}), připojeným k mikrokontroléru a logickému analyzátoru.
+
+Analýzou zachycených časových průběhů bylo zjištěno, že ovladač využívá standardizovaný komunikační protokol \textbf{NEC}. Ten pracuje na principu kódování vzdáleností pulzů (\emph{Pulse Distance Encoding}) se základní časovou jednotkou pulzu \SI{562.5}{\us} a přenosem dat metodou LSB first. Každý příkaz je tvořen 32bitovým rámcem, který kromě adresy a samotného povelu včetně jejich bitové inverze pro kontrolu integrity dat.
+
+\begin{table}[!ht]
+    \centering
+    \caption{Identifikované hexadecimální kódy protokolu NEC pro jednotlivé funkce pásu}
+    \label{tab:nec_kody}
+    \begin{tabular}{|l|c|c|}
+        \hline
+        \textbf{Funkce dopravníku} & \textbf{Příkaz} & \textbf{32bitový rámec - LSB} \\ \hline
+        Zapnutí / Vypnutí & \texttt{0x15} & \texttt{0xEA15FF00} \\ \hline
+        Start / Stop & \texttt{0x44} & \texttt{0xBB44FF00} \\ \hline
+        Zvýšení rychlosti & \texttt{0x43} & \texttt{0xBC43FF00} \\ \hline
+        Snížení rychlosti & \texttt{0x0D} & \texttt{0xF20DFF00} \\ \hline
+    \end{tabular}
+\end{table}
+
+Pomocí logického analyzátoru byla ověřena jak struktura signálu z originálního ovladače, tak následně i signál generovaný vlastním mikrokontrolérem. Na obrázku \ref{fig:nec_ident} je zachycen dekódovaný průběh signálu pro zapnutí a vypnutí zařízení (\texttt{0xEA15FF00}), kde je patrná úvodní synchronizační část - \SI{9}{\ms} pulz a \SI{4.5}{\ms} mezera, následovaná 32 datovými bity.
+
 \begin{figure}[!ht]
     \centering
     \includegraphics[width=1\linewidth]{obrazky/PC/onoff_NEC_decoded_signal_from_Slave_c.png}
-    \caption{Identifikace detekovaného signálu z ovladače}
+    \caption{Identifikace a dekódování signálu z ovladače pomocí logického analyzátoru}
     \label{fig:nec_ident}
 \end{figure}
-\subsection{Schéma zapojení dopravníku}
 
-\begin{figure}[!ht]
-    \centering
-    \includegraphics[width=0.85\linewidth]{obrazky/PC/onoff_NEC_decoded_signal_from_Slave_c.png}
-    \caption{Schéma zapojení dopravníkového pásu s ovládáním}
-    \label{fig:sch_zap_dop_pas}
-\end{figure}
+\section{Bezdrátová komunikace a hardwarová integrace}
 
+Přenos povelů mezi rozvaděčem PLC a samotným dopravníkem zajišťuje dvojice modulů Wemos D1 Mini v konfiguraci \emph{Master--Slave}. Pro komunikaci byl zvolen protokol ESP-NOW, který umožňuje přímou peer-to-peer komunikaci na linkové vrstvě bez nutnosti použití Wi-Fi routeru, čímž je dosaženo odezvy v řádu jednotek milisekund.
 
-\begin{comment}
+\subsection{Schéma zapojení dopravníku a galvanické oddělení}
 
-    \section{Programové řešení}
-    Lorem ipsum dolor sit amet, consectetuer adipiscing elit. Nulla pulvinar eleifend sem. Integer in sapien. Etiam sapien elit, consequat eget, tristique non, venenatis quis, ante. In laoreet, magna id viverra tincidunt, sem odio bibendum justo, vel imperdiet sapien wisi sed libero. Phasellus enim erat, vestibulum vel, aliquam a, posuere eu, velit. Aliquam erat volutpat. Nullam faucibus mi quis velit \cite{sr72/2017}.
-    
-    \section{Výsledky měření}
-    Fusce tellus odio, dapibus id fermentum quis, suscipit id erat. Fusce tellus. Morbi scelerisque luctus velit. In laoreet, magna id viverra tincidunt, sem odio bibendum justo, vel imperdiet sapien wisi sed libero. Quisque porta. Fusce suscipit libero eget elit. Nulla non lectus sed nisl molestie malesuada. Phasellus faucibus molestie nisl. Integer vulputate sem a nibh rutrum consequat. Proin mattis lacinia justo. Phasellus et lorem id felis nonummy placerat. Etiam ligula pede, sagittis quis, interdum ultricies, scelerisque eu. Cras elementum. Aenean placerat. Donec ipsum massa, ullamcorper in, auctor et, scelerisque sed, est. Aliquam ante. Integer imperdiet lectus quis justo. Vivamus ac leo pretium faucibus. Nullam faucibus mi quis velit.
-    
-    \subsection{Etiam quis quam}
-    Neque porro quisquam est, qui dolorem ipsum quia dolor sit amet, consectetur, adipisci velit, sed quia non numquam eius modi tempora incidunt ut labore et dolore magnam aliquam quaerat voluptatem. Aliquam erat volutpat. Lorem ipsum dolor sit amet, consectetuer adipiscing elit \cite{sr72/2017,pravidla}. Nunc auctor. Neque porro quisquam est, qui dolorem ipsum quia dolor sit amet, consectetur, adipisci velit, sed quia non numquam eius modi tempora incidunt ut labore et dolore magnam aliquam quaerat voluptatem. Maecenas lorem. Maecenas libero. In laoreet, magna id viverra tincidunt, sem odio bibendum justo, vel imperdiet sapien wisi sed libero. Nullam rhoncus aliquam metus.
-    
-    \subsubsection{Integer rutrum orci vestibulum}
-    Integer rutrum, orci vestibulum ullamcorper ultricies, lacus quam ultricies odio, vitae placerat pede sem sit amet enim. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Fusce tellus odio, dapibus id fermentum quis, suscipit id erat. Nullam eget nisl. Nunc auctor. Etiam dui sem, fermentum vitae, sagittis id, malesuada in, quam. Fusce dui leo, imperdiet in, aliquam sit amet, feugiat eu, orci. Curabitur vitae diam non enim vestibulum interdum. Aliquam erat volutpat. Pellentesque sapien. Phasellus enim erat, vestibulum vel, aliquam a, posuere eu, velit.
-    
-    \subsubsection{Eger rutrum orci westibulum}
-    Fusce dui leo, imperdiet in, aliquam sit amet, feugiat eu, orci. Maecenas aliquet accumsan leo. Aliquam ornare wisi eu metus. Cum sociis natoque penatibus et magnis dis parturient montes, nascetur ridiculus mus. Aliquam erat volutpat. Donec iaculis gravida nulla. Sed elit dui, pellentesque a, faucibus vel, interdum nec, diam. Temporibus autem quibusdam et aut officiis debitis aut rerum necessitatibus saepe eveniet ut et voluptates repudiandae sint et molestiae non recusandae. Nulla non arcu lacinia neque faucibus fringilla. Phasellus enim erat, vestibulum vel, aliquam a, posuere eu, velit. Praesent vitae arcu tempor neque lacinia pretium
-    \cite{Walter1999,Svacina1999IEEE,RajmicSysel2002}.
-    
-    Aliquam erat volutpat. Quisque porta. Integer imperdiet lectus quis justo. Nullam justo enim, consectetuer nec, ullamcorper ac, vestibulum in, elit. Nullam faucibus mi quis velit. Fusce tellus. Fusce consectetuer risus a nunc. Cras pede libero, dapibus nec, pretium sit amet, tempor quis. Morbi imperdiet, mauris ac auctor dictum, nisl ligula egestas nulla, et sollicitudin sem purus in lacus
-    \cite{CSN_ISO_690-2022,CSN_ISO_7144-1997,CSN_ISO_31-11}.
-    Mauris elementum mauris vitae tortor. Neque porro quisquam est, qui dolorem ipsum quia dolor sit amet, consectetur, adipisci velit, sed quia non numquam eius modi tempora incidunt ut labore et dolore magnam aliquam quaerat voluptatem. Quisque porta. Integer vulputate sem a nibh rutrum consequat. Nulla pulvinar eleifend sem. Praesent id justo in neque elementum ultrices \cite{Farkasova23:CSNISO6902022komentar}.
-    
-    Fusce suscipit libero eget elit. Integer vulputate sem a nibh rutrum consequat. Aliquam erat volutpat. Etiam neque. Nulla turpis magna, cursus sit amet, suscipit a, interdum id, felis. Nullam rhoncus aliquam metus. Etiam dui sem, fermentum vitae, sagittis id, malesuada in, quam. Nunc auctor. Nunc dapibus tortor vel mi dapibus sollicitudin. Praesent in mauris eu tortor porttitor accumsan. Nulla non arcu lacinia neque faucibus fringilla. Nullam lectus justo, vulputate eget mollis sed, tempor sed magna. Maecenas lorem. Aenean placerat. Donec vitae arcu. Maecenas lorem. Donec iaculis gravida nulla. Nulla non lectus sed nisl molestie malesuada.
-    
-    Duis pulvinar. Nulla est. Duis condimentum augue id magna semper rutrum. Integer pellentesque quam vel velit. Aliquam ante. Nulla quis diam. Proin mattis lacinia justo. Aenean fermentum risus id tortor. Nunc auctor. Nullam justo enim, consectetuer nec, ullamcorper ac, vestibulum in, elit. In dapibus augue non sapien. Etiam bibendum elit eget erat. In sem justo, commodo ut, suscipit at, pharetra vitae, orci. Maecenas libero.
-    
-    Nulla non lectus sed nisl molestie malesuada. Donec vitae arcu. Aenean fermentum risus id tortor. Praesent in mauris eu tortor porttitor accumsan. Nulla pulvinar eleifend sem. Duis viverra diam non justo. Integer imperdiet lectus quis justo. Pellentesque habitant morbi tristique senectus et netus et malesuada fames ac turpis egestas. In rutrum. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum. Nulla non lectus sed nisl molestie malesuada. Aliquam erat volutpat. Mauris tincidunt sem sed arcu. Duis bibendum, lectus ut viverra rhoncus, dolor nunc faucibus libero, eget facilisis enim ipsum id lacus. Fusce tellus odio, dapibus id fermentum quis, suscipit id erat. In enim a arcu imperdiet malesuada. Nulla non lectus sed nisl molestie malesuada. Proin mattis lacinia justo.
-    
-    Aliquam in lorem sit amet leo accumsan lacinia. Cum sociis natoque penatibus et magnis dis parturient montes, nascetur ridiculus mus. Duis sapien nunc, commodo et, interdum suscipit, sollicitudin et, dolor. Suspendisse sagittis ultrices augue. Nullam lectus justo, vulputate eget mollis sed, tempor sed magna. In convallis. Praesent id justo in neque elementum ultrices. Neque porro quisquam est, qui dolorem ipsum quia dolor sit amet, consectetur, adipisci velit, sed quia non numquam eius modi tempora incidunt ut labore et dolore magnam aliquam quaerat voluptatem.
-    
-    Pellentesque pretium lectus id turpis. Nemo enim ipsam voluptatem quia voluptas sit aspernatur aut odit aut fugit, sed quia consequuntur magni dolores eos qui ratione voluptatem sequi nesciunt. Curabitur ligula sapien, pulvinar a vestibulum quis, facilisis vel sapien. Praesent dapibus. Sed elit dui, pellentesque a, faucibus vel, interdum nec, diam. Duis viverra diam non justo. Duis ante orci, molestie vitae vehicula venenatis, tincidunt ac pede. Phasellus rhoncus. Maecenas fermentum, sem in pharetra pellentesque, velit turpis volutpat ante, in pharetra metus odio a lectus. Proin pede metus, vulputate nec, fermentum fringilla, vehicula vitae, justo. Fusce aliquam vestibulum ipsum. Nullam at arcu a est sollicitudin euismod.
-\end{comment}
+Aby nedošlo k poškození řídicí elektroniky pásu ani PLC vlivem rozdílných napěťových úrovní či zemních smyček, je celý systém rozdělen do tří galvanicky oddělených celků:
 
-%Aliquam ante. Phasellus faucibus molestie nisl. Etiam ligula pede, sagittis quis, interdum ultricies, scelerisque eu. Morbi leo mi, nonummy eget tristique non, rhoncus non leo. Cum sociis natoque penatibus et magnis dis parturient montes, nascetur ridiculus mus. Morbi scelerisque luctus velit. Curabitur bibendum justo non orci. Donec quis nibh at felis congue commodo. Nullam faucibus mi quis velit. Aenean id metus id velit ullamcorper pulvinar. Pellentesque sapien. Fusce nibh. Vestibulum fermentum tortor id mi. Nullam eget nisl. Praesent vitae arcu tempor neque lacinia pretium. Proin in tellus sit amet nibh dignissim sagittis. Donec quis nibh at felis congue commodo.
-%
-%Nam quis nulla. Proin in tellus sit amet nibh dignissim sagittis. Nullam dapibus fermentum ipsum. Curabitur ligula sapien, pulvinar a vestibulum quis, facilisis vel sapien. Nam libero tempore, cum soluta nobis est eligendi optio cumque nihil impedit quo minus id quod maxime placeat facere possimus, omnis voluptas assumenda est, omnis dolor repellendus. Vivamus ac leo pretium faucibus. Nunc tincidunt ante vitae massa. Maecenas sollicitudin. Ut tempus purus at lorem. Nullam lectus justo, vulputate eget mollis sed, tempor sed magna. Fusce consectetuer risus a nunc. Etiam quis quam.
-%
-%Donec quis nibh at felis congue commodo. Sed vel lectus. Donec odio tempus molestie, porttitor ut, iaculis quis, sem. Nullam feugiat, turpis at pulvinar vulputate, erat libero tristique tellus, nec bibendum odio risus sit amet ante. Sed elit dui, pellentesque a, faucibus vel, interdum nec, diam. Cras elementum. Sed vel lectus. Donec odio tempus molestie, porttitor ut, iaculis quis, sem. Etiam neque. Integer tempor. Vivamus porttitor turpis ac leo. Nulla non arcu lacinia neque faucibus fringilla.
-%
-%Etiam posuere lacus quis dolor. Nemo enim ipsam voluptatem quia voluptas sit aspernatur aut odit aut fugit, sed quia consequuntur magni dolores eos qui ratione voluptatem sequi nesciunt. Nullam faucibus mi quis velit. Cum sociis natoque penatibus et magnis dis parturient montes, nascetur ridiculus mus. Phasellus faucibus molestie nisl. Maecenas ipsum velit, consectetuer eu lobortis ut, dictum at dui. Maecenas aliquet accumsan leo. Pellentesque ipsum. Donec vitae arcu. Suspendisse nisl. Morbi imperdiet, mauris ac auctor dictum, nisl ligula egestas nulla, et sollicitudin sem purus in lacus. Pellentesque ipsum. Ut enim ad minima veniam, quis nostrum exercitationem ullam corporis suscipit laboriosam, nisi ut aliquid ex ea commodi consequatur? Nam libero tempore, cum soluta nobis est eligendi optio cumque nihil impedit quo minus id quod maxime placeat facere possimus, omnis voluptas assumenda est, omnis dolor repellendus.
+\begin{enumerate}
+    \item \textbf{Vysílací část (Master u PLC):} Digitální výstupy z karty B\&R X20DO6322 (\SI{24}{\V} DC), řízené v programu PLC pomocí pulzních časovačů (TP), jsou přivedeny na 4kanálový optočlen. Ten převádí \SI{24}{\V} logiku na bezpečnou úroveň \SI{3.3}{\V} pro vstupy mikrokontroléru a jeho piny D1, D2, D5 a D6. Napájení modulu zajišťuje externí zdroj \SI{5}{\V} DC.
+    \item \textbf{Bezdrátový most:} Při detekci sestupné hrany na některém ze vstupů odešle Master přes ESP-NOW jednobajtový identifikační paket na konkrétní MAC adresu přijímače.
+    \item \textbf{Přijímací část (Slave v pásu):} Po přijetí paketu vygeneruje Slave modul na pinu D2 přesnou časovou sekvenci protokolu NEC. Namísto optického přenosu přes IR diodu je signál vložen přímo do datové linky v pásu. Výstup jednokanálového optočlenu PC817 je zapojen paralelně mezi datový vodič (\texttt{DATA}) a zem (\texttt{GND}) stávajícího IR přijímače. Při sepnutí optočlenu dochází ke stažení datové linky k zemi v přesném rytmu protokolu NEC a to řídicí jednotka pásu vyhodnotí jako plnohodnotný povel.
+\end{enumerate}
+
+% Zde můžeš následně vložit obrázek celkového schématu zapojení:
+% \begin{figure}[!ht]
+%     \centering
+%     \includegraphics[width=0.9\linewidth]{obrazky/schema_zapojeni.png}
+%     \caption{Blokové a elektrické schéma zapojení řídicího systému dopravníku}
+%     \label{fig:schema_zapojeni}
+% \end{figure}

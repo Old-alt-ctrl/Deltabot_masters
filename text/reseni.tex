@@ -38,12 +38,181 @@ Pokud se vysílá totéž zpráva vícekrát, např. pokud je tlačítko drženo
 
 (mozna doplnit datovy ramec? foto)
 %% Kamera
+\section{Strojové vidění v~úlohách Pick \& Place}
+\label{sec:strojove_videni}
 
-\section{Smart kamera}
+Systémy 2D strojového vidění představují v~moderní průmyslové automatizaci klíčový senzorický prvek pro flexibilní manipulaci s~materiálem. Na rozdíl od jednoúčelových mechanických podavačů a~orientátorů umožňuje kamerový systém detekovat polohu, orientaci i~typ volně ložených předmětů na dopravníkovém pásu v~reálném čase a~předávat tyto souřadnice řídicímu systému manipulátoru, například paralelnímu Delta robotu. 
 
-\subsection{Podporované funkce kamery}
+Dále je podrobně popsána konkrétní architektura chytré kamery B\&R řady VSC, která je použita pro vizuální navádění Delta robotu v~praktické části této semestrální práce. Dále budou vysvětleny principy snímání pohybujících se objektů, optická soustava a~kalibrace kamery, průmyslové osvětlení a~polarizace světla, metody 2D zpracování obrazu pro detekci a~rozpoznávání objektů a~sledování objektů na dopravníkovém pásu.
 
-\subsection{aa}
+\subsection{Architektura chytrých kamer (Smart Cameras)}
+\label{subsec:smart_camera}
+
+V~průmyslové praxi se pro strojové vidění využívají dvě základní systémové architektury: systémy založené na průmyslovém PC (\emph{PC-based Vision Systems}), kde kamera slouží pouze jako snímač obrazových dat a~veškeré výpočty probíhají v~externí řídicí jednotce, a~tzv. \textbf{chytré kamery} (\emph{Smart Cameras}) \cite{Belbachir2010, Hornberg2017}. Chytrá kamera je samostatný vestavný systém, který v~jediném kompaktním průmyslovém krytu integruje obrazový snímač, optickou soustavu, osvětlovací jednotku, výpočetní procesor i~komunikační rozhraní \cite{Belbachir2010}.
+
+Zásadní výhodou chytrých kamer v~dynamických aplikacích, jako je navádění Delta robotu při úlohách Pick \& Place, je zpracování obrazu přímo v~místě jeho vzniku \cite{Belbachir2010}. Namísto přenosu objemných surových obrazových dat do nadřazeného řídicího systému kamera lokálně extrahuje pouze kompaktní výsledné informace (např. souřadnice těžiště, orientaci a~třídu detekovaného objektu), které následně předává nadřazenému PLC po průmyslové sběrnici reálného času, jako je Ethernet POWERLINK \cite{Belbachir2010, BR_Help_Vision}. Tím se výrazně snižuje zatížení komunikační sítě i~celková latence mezi pořízením snímku a~provedením úchopu robotem \cite{Belbachir2010}.
+
+V následující tabulce \ref{tab:parametry_kamery} jsou shrnuty základní vlastnosti chytré kamery řady VSC, které jsou relevantní pro úlohy Pick \& Place s~použitým Delta robotem.
+
+
+\begin{table}[!ht]
+    \centering
+    \small
+    \begin{threeparttable}
+    \caption{Přehled hlavních technických parametrů chytré kamery B\&R \cite{smCam}}
+    \label{tab:parametry_kamery}
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabular}{p{6.0cm} p{7.7cm}}
+        \toprule
+        \textbf{Parametr} & \textbf{Hodnota / Specifikace} \\
+        \midrule
+        \multicolumn{2}{l}{\textbf{Obecné údaje a obrazový snímač}} \\
+        Typové označení & VSC122T25.051P-000 \\
+        Výrobce & B\&R Industrial Automation GmbH \\
+        Typ snímače & CMOS, monochromatický \\
+        Velikost snímače & \SI{2/3}{"} \\
+        Rozlišení snímače & \SI{2592 x 2048}{\px} (\SI{5.3}{\mega\pixel}) \\
+        Velikost pixelu & \SI{3.2 x 3.2}{\um} \\
+        Max. snímková frekvence & \SI{43}{\fps} \\
+        Min. expoziční čas & \SI{1}{\us} \\
+        \midrule
+        \multicolumn{2}{l}{\textbf{Optická soustava a osvětlení}} \\
+        Ohnisková vzdálenost objektivu & \SI{12}{\milli\meter} \\
+        Typ objektivu & S-mount \\
+        Ostřicí rozsah & \SI{75}{\mm} až \SI{5000}{\mm} \\
+        Integrované osvětlení & Pulzní LED blesk (4 segmenty po 4 LED) \\
+        Vlnová délka LED & RGB/UV (\SI{632}{\nano\meter}, \SI{519}{\nano\meter}, \SI{468}{\nano\meter}, \SI{385}{\nano\meter}) \\
+        \midrule
+        \multicolumn{2}{l}{\textbf{Komunikace, napájení a mechanické vlastnosti}} \\
+        Komunikační rozhraní & Ethernet POWERLINK \\
+        Funkce Line Sensor & Ano\tnote{1}\\
+        Napájecí napětí & \SI{24}{\V}~DC (-15\%/20\%) \\
+        Maximální vstupní proud & \SI{1.25}{\A} (pro dig. výstupy \SI{500}{\mA}) \\
+        Stupeň krytí & IP65 / IP67 \\
+        Provozní teplota okolí & \SI{-20}{\celsius} až \SI{50}{\celsius} \\
+        Rozměry ($\text{Š} \times \text{V} \times \text{H}$) & \SI{78 x 116 x 68}{\mm} \\
+        Hmotnost & \SI{750}{\g} \\
+        \bottomrule
+    \end{tabular}
+    \begin{tablenotes}
+        \item[1] Více o režimu řádkového snímače viz kapitola \ref{sec:radkovy_snimac}.
+    \end{tablenotes}
+    \end{threeparttable}
+\end{table}
+
+
+\subsection{Obrazový snímač a~snímání objektů v~pohybu}
+\label{subsec:snimac_pohyb}
+
+Základem kamery je polovodičový obrazový snímač technologie CMOS, který převádí dopadající fotony na elektrický signál \cite{Szeliski2022}. Při snímání předmětů na pohybujícím se dopravníkovém pásu jsou rozhodující následující parametry snímače:
+
+\begin{itemize}
+    \item \textbf{Globální závěrka (\emph{Global Shutter}):} Na rozdíl od řádkové závěrky (\emph{Rolling Shutter}), která exponuje jednotlivé řádky pixelů postupně, aktivuje globální závěrka všechny pixely snímače v~tentýž okamžik \cite{Szeliski2022, BR_VSC122_datasheet}. U~pohybujících se objektů se tím zabrání jejich geometrickému zkosení a~deformaci, což je nezbytné pro přesné určení těžiště a~orientace dílu.
+    \item \textbf{Rozlišení a~monochromatické snímání:} Monochromatický snímač (u~použité kamery B\&R řady VSC s~rozlišením $2592 \times 2048\,\text{px}$, tj. $5{,}3\,\text{Mpx}$, a~velikostí pixelu $3{,}2 \times 3{,}2\,\mu\text{m}$ \cite{BR_VSC122_datasheet}) nevyužívá barevnou Bayerovu masku. Každý pixel tak nese plnou informaci o~jasu bez nutnosti barevné interpolace, což zvyšuje světelnou citlivost i~ostrost hran.
+    \item \textbf{Pohybová neostrost (\emph{Motion Blur}):} Pohybuje-li se dopravníkový pás rychlostí $v$ ($\text{mm}\cdot\text{s}^{-1}$), urazí objekt během expozičního času $t_{\text{exp}}$ dráhu $\Delta s_{\text{exp}} = v \cdot t_{\text{exp}}$. Aby nedošlo k~rozmazání hran objektu a~znehodnocení přesnosti lokalizace, nesmí tato dráha překročit prostorové rozlišení jednoho pixelu $R$ ($\text{mm}\cdot\text{px}^{-1}$) \cite{Sonka2014}:
+    \begin{equation}
+        v \cdot t_{\text{exp}} < R \quad \Longrightarrow \quad t_{\text{exp}} < \frac{R}{v}.
+        \label{eq:motion_blur}
+    \end{equation}
+\end{itemize}
+
+\subsection{Optická soustava a~kalibrace kamery}
+\label{subsec:optika_kalibrace}
+
+Objektiv promítá trojrozměrnou scénu na rovinu obrazového snímače. Při návrhu kamerového pracoviště nad dopravníkovým pásem je klíčové určit vhodnou pracovní vzdálenost $h$ objektivu od roviny pásu tak, aby zorné pole kamery (\emph{FOV -- Field of View}) pokrylo celou požadovanou šířku pásu při zachování dostatečného prostorového rozlišení.
+
+Zobrazení scény objektivem o~ohniskové vzdálenosti $f$ lze popsat rovnicí tenké čočky a~vztahem pro příčné zvětšení $m$ \cite[kap.~2.2.3]{Szeliski2022}:
+\begin{equation}
+    \frac{1}{f} = \frac{1}{h} + \frac{1}{h'}, \qquad m = \frac{h'}{h} = \frac{w_{\text{s}}}{\text{FOV}_x},
+    \label{eq:tenka_cocka}
+\end{equation}
+kde $h$ je pracovní vzdálenost objektivu od roviny dopravníkového pásu, $h'$ je obrazová vzdálenost, $w_{\text{s}}$ je fyzická šířka aktivní plochy snímače a~$\text{FOV}_x$ je požadovaná šířka snímané části pásu. Dosazením $h' = h \cdot (w_{\text{s}} / \text{FOV}_x)$ do rovnice tenké čočky lze přímo vyjádřit potřebnou montážní výšku kamery $h$ ze známých rozměrů snímače a~požadovaného zorného pole:
+\begin{equation}
+    h = f \cdot \left(1 + \frac{\text{FOV}_x}{w_{\text{s}}}\right),
+    \label{eq:vyska_kamery}
+\end{equation}
+
+přičemž fyzické rozměry snímače $w_{\text{s}}$ a~$h_{\text{s}}$ jsou dány součinem počtu pixelů ($N_x, N_y$) a~fyzické velikosti pixelu. Odpovídající délka snímaného úseku pásu $\text{FOV}_y$ ve směru pohybu a~prostorové rozlišení jednoho pixelu $R$ ($\si{\mm\per\px}$) v~rovině pásu pak vyplývají ze vztahu~\eqref{eq:vyska_kamery}:
+\begin{equation}
+    \text{FOV}_y = h_{\text{s}} \cdot \frac{h - f}{f}, \qquad R = \frac{\text{FOV}_x}{N_x}.
+    \label{eq:fov_rozliseni}
+\end{equation}
+
+Samotný teoretický přepočet podle vztahu~\eqref{eq:fov_rozliseni} však pro přesné navádění Delta robotu nepostačuje. V~reálné instalaci se uplatňují perspektivní zkreslení (způsobené případným náklonem optické osy kamery vůči rovině pásu) a~optické zkreslení objektivu \cite[kap.~2.1.4 a~2.1.5]{Szeliski2022}, \cite[sekce~Configuration -- Calibration]{BR_Help_Vision}. Bez kompenzace těchto vlivů by docházelo k~systematickým polohovým chybám při přepočtu obrazových souřadnic na reálné rozměry.
+
+Prostorová kalibrace kamery umožňuje převod obrazových dat do lokálního metrického souřadného systému, jehož počátek leží v~tzv. \textbf{měřicí rovině} (\emph{Measurement Plane}), což je typicky rovina dopravníkového pásu nebo horní plocha snímaného objektu. Při zpracování obrazu jsou příznaky nejprve detekovány přímo ve~zkresleném snímku a~následně jsou pomocí kalibračních parametrů transformovány do lokální metrické roviny. Přesné měření je přitom zaručeno pouze v~samotné měřicí rovině; pokud se snímaný objekt nachází v~jiné výškové úrovni (např. vlivem výšky manipulovaného předmětu), vzniká systematická chyba, kterou lze v~systému \emph{mapp Vision} kompenzovat posunutím měřicí roviny pomocí parametru \texttt{ZOffset} \cite[sekce~Configuration -- Calibration]{BR_Help_Vision}.
+
+Matematicky kalibrace vychází z~dírkového modelu kamery rozšířeného o~model zkreslení objektivu \cite[kap.~2.1.4 a~2.1.5]{Szeliski2022}. Pomocí snímků standardizovaného kalibračního terče se určí dvě skupiny parametrů \cite[sekce~Configuration -- General]{BR_Help_Vision}:
+\begin{enumerate}
+    \item \textbf{Vnitřní parametry kamery (\emph{Internal Camera Parameters}):} Popisují optické a~geometrické vlastnosti samotné kamery. Patří mezi ně ohnisková vzdálenost $f$ (\emph{Focal Length}), zvětšení (\emph{Magnification}), fyzické rozměry pixelu $S_x, S_y$ (\emph{Pixel Size}), souřadnice hlavního bodu obrazu $[C_x, C_y]$ (\emph{Center}) a~koeficienty zkreslení objektivu -- buď jediný koeficient $\kappa$ pro divizní model zkreslení (\emph{Division Model}), nebo sada koeficientů $K_1, K_2, K_3, P_1, P_2$ pro polynomiální model radiálního a~tangenciálního zkreslení \cite[kap.~2.1.5]{Szeliski2022}, \cite[sekce~Configuration -- General]{BR_Help_Vision}.
+    \item \textbf{Vnější parametry kamery (\emph{External Camera Parameters}):} Definují polohu a~prostorovou orientaci lokálního metrického souřadného systému vůči souřadnému systému kamery (kde osy $x$ a~$y$ jsou rovnoběžné se sloupci a~řádky obrazu a~osa $z$ je kolmá k~rovině snímače) \cite[sekce~Configuration -- General]{BR_Help_Vision}. Tato tuhá 3D transformace (\emph{Pose}) je popsána šesti parametry: třemi translacemi (\texttt{TransX}, \texttt{TransY}, \texttt{TransZ}) a~třemi rotacemi (\texttt{RotX}, \texttt{RotY}, \texttt{RotZ}) \cite[kap.~2.1.4]{Szeliski2022}, \cite[sekce~Configuration -- General]{BR_Help_Vision}.
+\end{enumerate}
+
+V~prostředí \emph{mapp Vision} lze kalibraci provést dvěma způsoby. \textbf{Jednosnímková kalibrace} (\emph{Single-frame Calibration}) využívá jediný snímek kalibračního terče položeného přímo v~měřicí rovině; její výhodou je rychlost a~jednoduchost, avšak přesnost je omezena na tuto jedinou rovinu a~při použití posunu \texttt{ZOffset} vzniká systematická chyba (tu lze minimalizovat zafixováním známé ohniskové vzdálenosti během kalibrace). \textbf{Vícesnímková kalibrace} (\emph{Multi-image Calibration}) využívá sérii minimálně šesti snímků terče v~různých polohách a~náklonech (alespoň čtyři snímky se sklonem terče přibližně \SIrange{30}{45}{\degree}), což umožňuje výrazně přesnější určení vnitřních i~vnějších parametrů kamery. Po dokončení kalibrace nesmí dojít ke změně polohy kamery, zaostření ani clony objektivu, jinak je nutné kalibraci provést znovu \cite[sekce~Configuration -- General]{BR_Help_Vision}.
+
+\subsection{Průmyslové osvětlení a~polarizace světla}
+\label{subsec:osvetleni}
+
+Spolehlivost následného zpracování obrazu závisí především na kontrastu mezi sledovaným objektem a~pozadím pásu. Integrované pulzní LED osvětlení (blesk) synchronizované s~otevřením závěrky umožňuje pracovat s~velmi krátkými expozičními časy (řádově stovky mikrosekund), čímž se eliminuje vliv proměnlivého okolního osvětlení v~provozu \cite{BR_VSC122_datasheet}.
+
+Při snímání lesklých povrchů (hladký povrch dopravníkového pásu, plastové či kovové díly) vznikají přímé spekulární odlesky, které lokálně přesvětlují snímač a~deformují tvar detekovaných oblastí. Tento jev lze účinně potlačit pomocí \textbf{křížové polarizace}, kdy je před LED zdrojem umístěn lineární polarizační filtr a~před objektivem kamery druhý filtr (analyzátor) pootočený o~$90^\circ$ \cite{Szeliski2022, BR_VSC122_datasheet}. Přímý odraz od hladkého povrchu zachovává rovinu polarizace a~analyzátorem neprojde, zatímco difuzně rozptýlené světlo z~povrchu předmětu polarizaci ztrácí a~vytváří kontrastní obraz bez odlesků.
+
+\subsection{Metody 2D zpracování obrazu pro detekci a~rozpoznávání}
+\label{subsec:zpracovani_obrazu}
+
+Zpracování nasnímaného obrazu probíhá v~několika navazujících krocích \cite{Sonka2014}:
+\begin{enumerate}
+    \item \textbf{Vymezení oblasti zájmu (\emph{ROI -- Region of Interest}):} Výpočet se omezí pouze na aktivní plochu dopravníkového pásu, čímž se sníží výpočetní náročnost a~odstraní rušivé prvky konstrukce dopravníku.
+    \item \textbf{Segmentace obrazu:} Oddělení popředí (předmětů) od pozadí pásu pomocí prahování jasu (\emph{Thresholding}), kdy je každý pixel s~jasem $I(u,v)$ v~definovaném intervalu $\langle T_{\min}, T_{\max} \rangle$ přiřazen objektu a~ostatní pozadí \cite{Sonka2014}.
+    \item \textbf{Blob analýza (\emph{Connected Component Analysis}):} Seskupení sousedních pixelů popředí do souvislých oblastí (\emph{blobů}) a~výpočet jejich geometrických příznaků pomocí obrazových momentů $m_{pq} = \sum_u \sum_v u^p v^q$ \cite{Sonka2014}:
+    \begin{itemize}
+        \item \emph{Určení polohy (těžiště):} Souřadnice bodu úchopu se stanoví ze složek prvního řádu jako $u_c = m_{10}/m_{00}$ a~$v_c = m_{01}/m_{00}$.
+        \item \emph{Určení orientace:} Úhel natočení $\varphi$ hlavní osy setrvačnosti objektu vůči ose $u$ se vypočte z~centrálních momentů druhého řádu $\mu_{pq}$ vztahem \cite{Sonka2014}:
+        \begin{equation}
+            \varphi = \frac{1}{2} \arctan2\left(2\mu_{11},\, \mu_{20} - \mu_{02}\right).
+            \label{eq:blob_orientace}
+        \end{equation}
+        \item \emph{Klasifikace (rozpoznávání):} Jednotlivé typy předmětů nebo vadné kusy lze rozlišit na základě tvarových deskriptorů, jako je plocha oblasti $A = m_{00}$, obvod $P$, kruhovitost $C = 4\pi A / P^2$ či poměr stran ohraničujícího obdélníku \cite{Sonka2014}.
+    \end{itemize}
+\end{enumerate}
+
+Pro složitější objekty s~vnitřní texturou nebo částečným překryvem se vedle Blob analýzy využívá geometrické vyhledávání vzorů na základě hran (\emph{Shape-Based Matching}), zatímco pro rychlou kontrolu přítomnosti materiálu v~dané zóně postačuje prostý součet pixelů v~prahovaném okně (\emph{Pixel Counter}) \cite{Szeliski2022}.
+
+\subsection{Sledování objektů na pásu a~souřadnicové transformace}
+\label{subsec:conveyor_tracking}
+
+Aby mohl Delta robot uchopit detekovaný předmět, musí být souřadnice objektu převedeny ze souřadného systému kamery $\{C\}$ do bázového souřadného systému robotu $\{R\}$. Tento vztah popisuje homogenní transformační matice ${}^R\mathbf{T}_C \in \mathbb{R}^{4\times 4}$ složená z~rotační matice ${}^R\mathbf{R}_C$ a~translačního vektoru ${}^R\mathbf{t}_C$ \cite{Siciliano2009}:
+\begin{equation}
+    \begin{bmatrix} {}^R\mathbf{p} \\ 1 \end{bmatrix}
+    =
+    \begin{bmatrix}
+        {}^R\mathbf{R}_C \& {}^R\mathbf{t}_C \\
+        \mathbf{0}^{\mathsf{T}} \& 1
+    \end{bmatrix}
+    \begin{bmatrix} {}^C\mathbf{p} \\ 1 \end{bmatrix},
+    \label{eq:transformace}
+\end{equation}
+kde ${}^C\mathbf{p} = [X_C, Y_C, 0]^{\mathsf{T}}$ je poloha objektu naměřená kamerou v~rovině pásu a~${}^R\mathbf{p}$ je odpovídající poloha v~souřadném systému robotu.
+
+V~režimu \emph{Conveyor Tracking} (sledování jedoucího pásu) dochází k~časové prodlevě $\Delta t = t_{\text{akt}} - t_{\text{trig}}$ mezi přesným okamžikem expozice snímku $t_{\text{trig}}$ (zaznamenaným časovým razítkem nebo stavem inkrementálního snímače pásu) a~okamžikem $t_{\text{akt}}$, kdy se chapadlo robotu přibližuje k~předmětu. Aktuální poloha předmětu $\mathbf{p}(t_{\text{akt}})$ se proto průběžně predikuje přičtením dráhy uražené dopravníkovým pásem ve směru jednotkového vektoru pohybu pásu $\mathbf{e}_{\text{pás}}$ \cite{Siciliano2009}:
+\begin{equation}
+    \mathbf{p}(t_{\text{akt}}) = \mathbf{p}(t_{\text{trig}}) + \Delta s_{\text{pás}} \cdot \mathbf{e}_{\text{pás}} = \mathbf{p}(t_{\text{trig}}) + \left(\int_{t_{\text{trig}}}^{t_{\text{akt}}} v(t)\,\mathrm{d}t\right) \mathbf{e}_{\text{pás}}.
+    \label{eq:conveyor_tracking}
+\end{equation}
+Při konstantní rychlosti pásu $v$ se integrál zjednoduší na lineární posun $\Delta s_{\text{pás}} = v \cdot \Delta t$, případně je dráha čtena přímo z~enkóderu pohonu pásu, což zaručuje přesné sledování i~při rozjezdu a~dobíhání dopravníku.
+
+\section{Režim řádkového snímače}
+\label{sec:radkovy_snimac}
+Plošný snímač kamery B\&R lze provozovat také v~režimu řádkového snímače (\emph{Line Sensor}), ale musí mít dynamický a~statický provozní režim. Délka jednoho řádku odpovídá šířce snímače (např. \SI{1280}{\px}) a~počet řádků připadajících na jeden nasnímaný obraz může být nastaven dle potřeby. Tento režim je vhodný pro kontinuální skládání obrazu řádek po řádku, například při snímání zakřivených ploch, jako jsou etikety na lahvích. Při zpracování obrazu se snímaný objekt za tímto účelem obvykle pohybuje a~vzorkovací frekvence řádků se přizpůsobuje rychlosti jeho pohybu, například prostřednictvím enkóderu \cite{smCam}.
+
+Rozšířením této funkce je režim \textbf{2,5D řádkového snímače}, který standardním 2D chytrým kamerám umožňuje vytvářet profily pohybujících se objektů s~využitím triangulačních algoritmů. Pomocí vhodného zobrazení obrazu a~2D algoritmů lze efektivně řešit typické 3D úlohy, jako je stanovování objemů nebo zjištění průběhu vyvýšenin a~prohlubní. Řešení 3D úloh pomocí 2D hardwaru je tak snadno implementovatelný díky pokročilým funkcím strojového vidění. \cite{smCam}. Názorné schéma soustavy je uvedeno na obrázku \ref{fig:triangulace_kamera}.
+
+\begin{figure}[!ht]
+    \centering
+    \includegraphics[width=0.9\linewidth]{obrazky/kamera/triangulace_kamera.png}
+    \caption{Schéma triangulační soustavy pro 2,5D řádkový snímač \cite{smCam}.}
+    \label{fig:triangulace_kamera}
+\end{figure}
 
 %% Automation Studio
 
