@@ -1,28 +1,46 @@
-\chapter{Teoretická část studentské práce}
 
 %Teoretické zázemí studentské práce vhodně rozdělené do částí.
 
 %(Struktura navržená v~této šabloně je nejhrubší možná, po konzultaci s~vedoucím je vhodné zvolit přiléhavější.)
 
 %% Dopravnikovy pas
-\section{Pásový dopravník}
+
+\chapter{Popis projektu s Deltabotem}
+\label{chap:popis_deltabotu}
+
+Experimentální pracoviště na Ústavu automatizace a měřicí techniky FEKT VUT v Brně tvoří paralelní kinematický manipulátor typu Delta, označovaný jako \textit{Deltabot}, řídicí systém založený na průmyslovém PLC a operátorském panelu společnosti B\&R. Výchozí stav tohoto pracoviště je výsledkem čtyř předchozích bakalářských prací. Tato diplomová práce přímo navazuje na předchozí řešení, které se zabývalo mechanickou konstrukcí v sekci \ref{sec:Mech_kons} a softwarovým zprovozněním řídicího systému v sekci \ref{sec:SW_deltabot}.
+
+Cílem této diplomové práce je rozšířit stávající pracoviště o inteligentní kamerový systém B\&R \texttt{VSC122T25.051P-000}, implementovat algoritmy pro rozpoznávání a sledování náhodně orientovaných předmětů na pohybujícím se dopravníkovém pásu a upravit jak řídicí program PLC, tak uživatelské rozhraní HMI pro plně automatizovanou úlohu typu \textit{Pick \& Place}.
+
+
+\section{Mechanická konstrukce Deltabotu}
+\label{sec:Mech_kons}
+Mechanická konstrukce manipulátoru, kinematický model a identifikace jeho dynamických parametrů byly podrobně řešeny v autorově bakalářské práci~\cite{drga2025}. V rámci této práce byla navržena a ověřena mechanická soustava ramen, návrh pohonů dle specifických požadavků, včetně měření momentových charakteristik a hlavně identifikace dynamických parametrů, včetně naměření vlastní frekvence konstrukce.
+
+
+\section{Řízení pohybu Deltabotu}
+\label{sec:SW_deltabot}
+Softwarové zprovoznění řídicího systému, konfigurace programové struktury v prostředí B\&R Automation Studio, základní řízení pohybů manipulátoru a návrh výchozí vizualizace HMI byly následně realizovány v navazující bakalářské práci~\cite{kolega_bp}. V rámci tohoto řešení byla vytvořena základní architektura projektu využívající softwarové komponenty \textit{mapp Technology} jako např. \textit{mapp Cockpit}, která umožňovala základní obsluhu a ruční i automatizované polohování Deltabotu bez zpětné vazby ze strojového vidění.
+
+
+\chapter{Pásový dopravník}
 Přeprava materiáu nebo předmětů po dopravních pásech je jeden z nejrozšířenějších a nejefektivnějších způsobů souběžné (kontinuální) přepravy. Poskytují plynulý přesun výrobků mezi jednotlivými pracovišti. 
 [doplnit citaci ze je to nejrozšířenější]
 V rámci návrhu fyzického modelu pro tuto semestrální práci bylo nutné zajistit funkční a řiditelný dopravní mechanismus. V následujících podkapitolách je podrobnější analýza komerčně dostupných průmyslových řešení a následně je popsána vlastní realizace, která z důvodu udržení nízkých finančních nákladů spočívá v modifikaci fyzického hardwaru funkčního domácího běžeckého pásu. 
-\subsection{Průzkum trhu a dostupná řešení}
+\section{Průzkum trhu a dostupná řešení}
 
-\subsection{Výběr a modifikace běžeckého pásu}
+\section{Výběr a modifikace běžeckého pásu}
 
-\subsection{Bezdrátová komunikace v IoT}
+\section{Bezdrátová komunikace v IoT}
 
 \cite{IR}
 \cite{IoT}
 
-\subsection{NEC protokol}
+\section{NEC protokol}
 
 Protokolů pro přenos informace pomocí infra červené paprsku je několik, mezi ty nejrozšířenější patří i NEC. Data se přenáší pomocí modulace nosné frekvence, která je u tohoto protokolu stanovena na \SI{38}{\mega\hertz}. Pro kódování jednotlivých bitů se využívá modulace délky mezer neboli \emph{Pulse Distance Encoding}. \cite{nec}
 
-\subsubsection{Fyzická vrstva NEC protokolu}
+\subsection{Fyzická vrstva NEC protokolu}
 
 Přenos dat je zahájen inicializační sekvencí (tzv. \textit{leader code}), ta je složena z pulzu o délce \SI{9}{\milli\second} a následné mezery o délce \SI{4.5}{\milli\second}. Smyslem této sekvence bylo poskytnout čas pro ustálení řídicích smyček v přijímači. Po této sekvenci již přímo následuje datový rámec.
 
@@ -38,15 +56,15 @@ Pokud se vysílá totéž zpráva vícekrát, např. pokud je tlačítko drženo
 
 (mozna doplnit datovy ramec? foto)
 %% Kamera
-\section{Strojové vidění v~úlohách Pick \& Place}
-\label{sec:strojove_videni}
+\chapter{Strojové vidění v~úlohách Pick \& Place}
+\label{chap:strojove_videni}
 
 Systémy 2D strojového vidění představují v~moderní průmyslové automatizaci klíčový senzorický prvek pro flexibilní manipulaci s~materiálem. Na rozdíl od jednoúčelových mechanických podavačů a~orientátorů umožňuje kamerový systém detekovat polohu, orientaci i~typ volně ložených předmětů na dopravníkovém pásu v~reálném čase a~předávat tyto souřadnice řídicímu systému manipulátoru, například paralelnímu Delta robotu. 
 
 Dále je podrobně popsána konkrétní architektura chytré kamery B\&R řady VSC, která je použita pro vizuální navádění Delta robotu v~praktické části této semestrální práce. Dále budou vysvětleny principy snímání pohybujících se objektů, optická soustava a~kalibrace kamery, průmyslové osvětlení a~polarizace světla, metody 2D zpracování obrazu pro detekci a~rozpoznávání objektů a~sledování objektů na dopravníkovém pásu.
 
-\subsection{Architektura chytrých kamer (Smart Cameras)}
-\label{subsec:smart_camera}
+\section{Architektura chytrých kamer (Smart Cameras)}
+\label{sec:smart_camera}
 
 V~průmyslové praxi se pro strojové vidění využívají dvě základní systémové architektury: systémy založené na průmyslovém PC (\emph{PC-based Vision Systems}), kde kamera slouží pouze jako snímač obrazových dat a~veškeré výpočty probíhají v~externí řídicí jednotce, a~tzv. \textbf{chytré kamery} (\emph{Smart Cameras}) \cite{Belbachir2010, Hornberg2017}. Chytrá kamera je samostatný vestavný systém, který v~jediném kompaktním průmyslovém krytu integruje obrazový snímač, optickou soustavu, osvětlovací jednotku, výpočetní procesor i~komunikační rozhraní \cite{Belbachir2010}.
 
@@ -101,8 +119,8 @@ V následující tabulce \ref{tab:parametry_kamery} jsou shrnuty základní vlas
 \end{table}
 
 
-\subsection{Obrazový snímač a~snímání objektů v~pohybu}
-\label{subsec:snimac_pohyb}
+\section{Obrazový snímač a~snímání objektů v~pohybu}
+\label{sec:snimac_pohyb}
 
 Základem kamery je polovodičový obrazový snímač technologie CMOS, který převádí dopadající fotony na elektrický signál \cite{Szeliski2022}. Při snímání předmětů na pohybujícím se dopravníkovém pásu jsou rozhodující následující parametry snímače:
 
@@ -116,8 +134,8 @@ Základem kamery je polovodičový obrazový snímač technologie CMOS, který p
     \end{equation}
 \end{itemize}
 
-\subsection{Optická soustava a~kalibrace kamery}
-\label{subsec:optika_kalibrace}
+\section{Optická soustava a~kalibrace kamery}
+\label{sec:optika_kalibrace}
 
 Objektiv promítá trojrozměrnou scénu na rovinu obrazového snímače. Při návrhu kamerového pracoviště nad dopravníkovým pásem je klíčové určit vhodnou pracovní vzdálenost $h$ objektivu od roviny pásu tak, aby zorné pole kamery (\emph{FOV -- Field of View}) pokrylo celou požadovanou šířku pásu při zachování dostatečného prostorového rozlišení.
 
@@ -150,15 +168,15 @@ Matematicky kalibrace vychází z~dírkového modelu kamery rozšířeného o~mo
 
 V~prostředí \emph{mapp Vision} lze kalibraci provést dvěma způsoby. \textbf{Jednosnímková kalibrace} (\emph{Single-frame Calibration}) využívá jediný snímek kalibračního terče položeného přímo v~měřicí rovině; její výhodou je rychlost a~jednoduchost, avšak přesnost je omezena na tuto jedinou rovinu a~při použití posunu \texttt{ZOffset} vzniká systematická chyba (tu lze minimalizovat zafixováním známé ohniskové vzdálenosti během kalibrace). \textbf{Vícesnímková kalibrace} (\emph{Multi-image Calibration}) využívá sérii minimálně šesti snímků terče v~různých polohách a~náklonech (alespoň čtyři snímky se sklonem terče přibližně \SIrange{30}{45}{\degree}), což umožňuje výrazně přesnější určení vnitřních i~vnějších parametrů kamery. Po dokončení kalibrace nesmí dojít ke změně polohy kamery, zaostření ani clony objektivu, jinak je nutné kalibraci provést znovu \cite[sekce~Configuration -- General]{BR_Help_Vision}.
 
-\subsection{Průmyslové osvětlení a~polarizace světla}
-\label{subsec:osvetleni}
+\section{Průmyslové osvětlení a~polarizace světla}
+\label{sec:osvetleni}
 
 Spolehlivost následného zpracování obrazu závisí především na kontrastu mezi sledovaným objektem a~pozadím pásu. Integrované pulzní LED osvětlení (blesk) synchronizované s~otevřením závěrky umožňuje pracovat s~velmi krátkými expozičními časy (řádově stovky mikrosekund), čímž se eliminuje vliv proměnlivého okolního osvětlení v~provozu \cite{BR_VSC122_datasheet}.
 
 Při snímání lesklých povrchů (hladký povrch dopravníkového pásu, plastové či kovové díly) vznikají přímé spekulární odlesky, které lokálně přesvětlují snímač a~deformují tvar detekovaných oblastí. Tento jev lze účinně potlačit pomocí \textbf{křížové polarizace}, kdy je před LED zdrojem umístěn lineární polarizační filtr a~před objektivem kamery druhý filtr (analyzátor) pootočený o~$90^\circ$ \cite{Szeliski2022, BR_VSC122_datasheet}. Přímý odraz od hladkého povrchu zachovává rovinu polarizace a~analyzátorem neprojde, zatímco difuzně rozptýlené světlo z~povrchu předmětu polarizaci ztrácí a~vytváří kontrastní obraz bez odlesků.
 
-\subsection{Metody 2D zpracování obrazu pro detekci a~rozpoznávání}
-\label{subsec:zpracovani_obrazu}
+\section{Metody 2D zpracování obrazu pro detekci a~rozpoznávání}
+\label{sec:zpracovani_obrazu}
 
 Zpracování nasnímaného obrazu probíhá v~několika navazujících krocích \cite{Sonka2014}:
 \begin{enumerate}
@@ -201,12 +219,11 @@ V~režimu \emph{Conveyor Tracking} (sledování jedoucího pásu) dochází k~č
 \end{equation}
 Při konstantní rychlosti pásu $v$ se integrál zjednoduší na lineární posun $\Delta s_{\text{pás}} = v \cdot \Delta t$, případně je dráha čtena přímo z~enkóderu pohonu pásu, což zaručuje přesné sledování i~při rozjezdu a~dobíhání dopravníku.
 
-\section{Režim řádkového snímače}
-\label{sec:radkovy_snimac}
+\subsection{Režim řádkového snímače}
+\label{subsec:radkovy_snimac}
 Plošný snímač kamery B\&R lze provozovat také v~režimu řádkového snímače (\emph{Line Sensor}), ale musí mít dynamický a~statický provozní režim. Délka jednoho řádku odpovídá šířce snímače (např. \SI{1280}{\px}) a~počet řádků připadajících na jeden nasnímaný obraz může být nastaven dle potřeby. Tento režim je vhodný pro kontinuální skládání obrazu řádek po řádku, například při snímání zakřivených ploch, jako jsou etikety na lahvích. Při zpracování obrazu se snímaný objekt za tímto účelem obvykle pohybuje a~vzorkovací frekvence řádků se přizpůsobuje rychlosti jeho pohybu, například prostřednictvím enkóderu \cite{smCam}.
 
 Rozšířením této funkce je režim \textbf{2,5D řádkového snímače}, který standardním 2D chytrým kamerám umožňuje vytvářet profily pohybujících se objektů s~využitím triangulačních algoritmů. Pomocí vhodného zobrazení obrazu a~2D algoritmů lze efektivně řešit typické 3D úlohy, jako je stanovování objemů nebo zjištění průběhu vyvýšenin a~prohlubní. Řešení 3D úloh pomocí 2D hardwaru je tak snadno implementovatelný díky pokročilým funkcím strojového vidění. \cite{smCam}. Názorné schéma soustavy je uvedeno na obrázku \ref{fig:triangulace_kamera}.
-
 \begin{figure}[!ht]
     \centering
     \includegraphics[width=0.9\linewidth]{obrazky/kamera/triangulace_kamera.png}
@@ -214,8 +231,4 @@ Rozšířením této funkce je režim \textbf{2,5D řádkového snímače}, kter
     \label{fig:triangulace_kamera}
 \end{figure}
 
-%% Automation Studio
 
-\section{Prostředí Automation Studio}
-
-\subsection{Popis projektu s Deltabotem}

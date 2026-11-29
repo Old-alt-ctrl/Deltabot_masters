@@ -40,15 +40,304 @@ Přenos povelů mezi rozvaděčem PLC a samotným dopravníkem zajišťuje dvoji
 Aby nedošlo k poškození řídicí elektroniky pásu ani PLC vlivem rozdílných napěťových úrovní či zemních smyček, je celý systém rozdělen do tří galvanicky oddělených celků:
 
 \begin{enumerate}
-    \item \textbf{Vysílací část (Master u PLC):} Digitální výstupy z karty B\&R X20DO6322 (\SI{24}{\V} DC), řízené v programu PLC pomocí pulzních časovačů (TP), jsou přivedeny na 4kanálový optočlen. Ten převádí \SI{24}{\V} logiku na bezpečnou úroveň \SI{3.3}{\V} pro vstupy mikrokontroléru a jeho piny D1, D2, D5 a D6. Napájení modulu zajišťuje externí zdroj \SI{5}{\V} DC.
+    \item \textbf{Vysílací část (Master u PLC):} Digitální výstupy z karty B\&R X20DO6322 (\SI{24}{\V} DC), řízené v programu PLC pomocí pulzních časovačů (TP), jsou přivedeny na 4kanálový optočlen. Ten převádí \SI{24}{\V} logiku na bezpečnou úroveň \SI{3.3}{\V} pro vstupy mikrokontroléru a jeho piny D1, D2, D5 a D6. Napájení modulu zajišťuje externí zdroj \SI{5}{\V} DC. Čtyřkanálový optočlen musí mít zapojený VCC pin k napájení \SI{3.3}{\V} z Wemosu, aby bylo možné spolehlivě identifikovat sepnutý výstup. 
     \item \textbf{Bezdrátový most:} Při detekci sestupné hrany na některém ze vstupů odešle Master přes ESP-NOW jednobajtový identifikační paket na konkrétní MAC adresu přijímače.
     \item \textbf{Přijímací část (Slave v pásu):} Po přijetí paketu vygeneruje Slave modul na pinu D2 přesnou časovou sekvenci protokolu NEC. Namísto optického přenosu přes IR diodu je signál vložen přímo do datové linky v pásu. Výstup jednokanálového optočlenu PC817 je zapojen paralelně mezi datový vodič (\texttt{DATA}) a zem (\texttt{GND}) stávajícího IR přijímače. Při sepnutí optočlenu dochází ke stažení datové linky k zemi v přesném rytmu protokolu NEC a to řídicí jednotka pásu vyhodnotí jako plnohodnotný povel.
 \end{enumerate}
 
-% Zde můžeš následně vložit obrázek celkového schématu zapojení:
-% \begin{figure}[!ht]
+\begin{figure}[!ht]
+    \centering
+    \resizebox{\textwidth}{!}{%
+    \begin{circuitikz}[font=\sffamily\small]
+
+    % =========================================================
+    % HORNÍ ČÁST: VYSÍLAČ (B&R PLC -> Optočlen -> Wemos Master)
+    % =========================================================
+
+    % 1. PLC Karta (horní hrana y = 10.3 -> nadpis na 10.2 = odstup 0.1 cm)
+    \draw[thick] (0, 6.0) rectangle (3.0, 10.3);
+    \node[anchor=north, align=center, inner ysep=0pt] at (1.5, 10.2) {\textbf{B\&R PLC}\\\vspace{-2pt}X20DO6322};
+    \node[anchor=east, font=\footnotesize] at (2.9, 8.5) {DO 01};
+    \node[anchor=east, font=\footnotesize] at (2.9, 8.0) {DO 02};
+    \node[anchor=east, font=\footnotesize] at (2.9, 7.5) {DO 03};
+    \node[anchor=east, font=\footnotesize] at (2.9, 7.0) {DO 04};
+    \node[anchor=east, font=\footnotesize] at (2.9, 6.4) {GND};
+
+    % 2. 4-kanálový optočlen (horní hrana y = 10.3 -> nadpis na 10.2 = odstup 0.1 cm)
+    \draw[thick, fill=gray!5] (4.8, 6.0) rectangle (8.2, 10.3);
+    \node[anchor=north, align=center, inner ysep=0pt] at (6.5, 10.2) {\textbf{4kan. Optočlen}\\\vspace{-2pt}(24V $\rightarrow$ 3.3V)};
+    
+    % Napájení VCC (3.3V z Wemosu na optočlen)
+    \node[anchor=east, font=\footnotesize] at (8.1, 9.0) {VCC};
+    \draw[thick] (8.2, 9.0) -- (10.0, 9.0);
+
+    % Signálové vstupy a výstupy
+    \foreach \y/\inlab/\outlab in {8.5/IN1/OUT1, 8.0/IN2/OUT2, 7.5/IN3/OUT3, 7.0/IN4/OUT4, 6.4/GND/GND} {
+        \node[anchor=west, font=\footnotesize] at (4.9, \y) {\inlab};
+        \node[anchor=east, font=\footnotesize] at (8.1, \y) {\outlab};
+        \draw[thick] (3.0, \y) -- (4.8, \y);
+        \draw[thick] (8.2, \y) -- (10.0, \y);
+    }
+
+    % 3. Wemos Master (horní hrana y = 10.3 -> nadpis na 10.2 = odstup 0.1 cm)
+    \draw[thick] (10.0, 6.0) rectangle (13.4, 10.3);
+    \node[anchor=north, align=center, inner ysep=0pt] at (11.7, 10.2) {\textbf{Wemos D1 Mini}\\\vspace{-2pt}(Master)};
+    \node[anchor=west, font=\footnotesize] at (10.1, 9.0) {3.3V};
+    \node[anchor=west, font=\footnotesize] at (10.1, 8.5) {D1};
+    \node[anchor=west, font=\footnotesize] at (10.1, 8.0) {D2};
+    \node[anchor=west, font=\footnotesize] at (10.1, 7.5) {D5};
+    \node[anchor=west, font=\footnotesize] at (10.1, 7.0) {D6};
+    \node[anchor=west, font=\footnotesize] at (10.1, 6.4) {GND};
+    
+    % Napájení Master 5V
+    \draw[thick, <-] (11.7, 10.3) -- (11.7, 10.8) node[above, font=\footnotesize] {+5V DC};
+
+    % Izolační bariéra 1
+    \draw[dashed, red!70!black, very thick] (6.5, 9.2) -- (6.5, 5.6)
+        node[below, font=\scriptsize\bfseries, text=red!70!black] {Galvanické oddělení 1};
+
+    % =========================================================
+    % BEZDRÁTOVÝ PŘENOS (ESP-NOW)
+    % =========================================================
+    \draw[->, very thick, dashed, blue!70!black] (13.4, 8.1) -- (14.4, 8.1) -- (14.4, 4.9) -- (1.7, 4.9) -- (1.7, 4.3);
+    \node[right, font=\footnotesize\bfseries, text=blue!70!black, align=left] at (14.5, 6.5) {ESP-NOW\\\vspace{-2pt}(2,4 GHz)};
+
+    % =========================================================
+    % DOLNÍ ČÁST: PŘIJÍMAČ (Wemos Slave -> PC817 -> Běžecký pás)
+    % =========================================================
+
+    % 4. Wemos Slave (horní hrana y = 4.3 -> nadpis na 4.2 = odstup 0.1 cm)
+    \draw[thick] (0, 1.0) rectangle (3.4, 4.3);
+    \node[anchor=north, align=center, inner ysep=0pt] at (1.7, 4.2) {\textbf{Wemos D1 Mini}\\\vspace{-2pt}(Slave)};
+    \node[anchor=east, font=\footnotesize] at (3.3, 2.8) {D2 (NEC out)};
+    \node[anchor=east, font=\footnotesize] at (3.3, 1.6) {GND};
+    \draw[thick, <-] (0.8, 4.3) -- (0.8, 4.8) node[above, font=\footnotesize] {+5V DC};
+
+    % 5. Optočlen PC817 (horní hrana y = 4.3 -> nadpis na 4.2 = odstup 0.1 cm)
+    \draw[thick, fill=gray!5] (4.8, 1.0) rectangle (8.2, 4.3);
+    \node[anchor=north, align=center, inner ysep=0pt] at (6.5, 4.2) {\textbf{Optočlen PC817}};
+    
+    % Popisky vstupů a výstupů NAD čárami
+    \node[anchor=south west, font=\footnotesize] at (4.85, 2.82) {IN+};
+    \node[anchor=south west, font=\footnotesize] at (4.85, 1.62) {IN-};
+    \node[anchor=south east, font=\footnotesize] at (8.15, 2.82) {C};
+    \node[anchor=south east, font=\footnotesize] at (8.15, 1.62) {E};
+
+    % Vnitřní LED posunutá více doprava ke středu (x = 5.9), aby nezasahovala do IN-
+    \draw[thick] (5.9, 2.8) -- (5.9, 2.55);
+    \draw (5.9, 2.55) to[diode] (5.9, 1.85);
+    \draw[thick] (5.9, 1.85) -- (5.9, 1.6);
+
+    % Kompaktní tranzistor NPN
+    \node[npn, scale=0.75] (npn) at (7.3, 2.2) {};
+    
+    % Vnitřní a vnější spoje PC817
+    \draw[thick] (3.4, 2.8) -- (5.9, 2.8);
+    \draw[thick] (3.4, 1.6) -- (5.9, 1.6);
+    \draw[thick] (10.0, 2.8) -| (npn.C);
+    \draw[thick] (10.0, 1.6) -| (npn.E);
+
+    % 6. Řídicí deska pásu (horní hrana y = 4.3 -> nadpis na 4.2 = odstup 0.1 cm)
+    \draw[thick] (10.0, 1.0) rectangle (13.4, 4.3);
+    \node[anchor=north, align=center, inner ysep=0pt] at (11.7, 4.2) {\textbf{Řídicí deska pásu}\\\vspace{-2pt}(IR přijímač)};
+    \node[anchor=west, font=\footnotesize] at (10.1, 2.8) {DATA (Signál)};
+    \node[anchor=west, font=\footnotesize] at (10.1, 1.6) {GND};
+
+    % Izolační bariéra 2
+    \draw[dashed, red!70!black, very thick] (6.5, 3.4) -- (6.5, 0.6)
+        node[below, font=\scriptsize\bfseries, text=red!70!black] {Galvanické oddělení 2};
+
+    % Optické šipky vycentrované přesně na střed (x: 6.5) mezi diodou a tranzistorem
+    \draw[->, >=stealth, thick] (6.25, 2.35) -- (6.75, 2.35);
+    \draw[->, >=stealth, thick] (6.25, 2.05) -- (6.75, 2.05);
+
+    \end{circuitikz}%
+    }
+    \caption{Blokové schéma zapojení řídicího systému dopravníku s galvanickým oddělením}
+    \label{fig:schema_zapojeni}
+\end{figure}
+
+\chapter{Integrace chytré kamery do řídicího systému}
+
+Pro detekci a lokalizaci předmětů na pohybujícím se dopravníkovém pásu byla v prostředí B\&R Automation Studio integrována chytrá kamera \texttt{VSC122T25.051P-000} využívající knihovnu \textit{mapp Vision}. Praktická realizace byla rozdělena do čtyř navazujících fází: konfigurace kamery v Automation Studiu, ověření funkčnosti v mappVision HMI, geometrická kalibrace snímače a naprogramování programů: pro detekci a rozpoznávání předmětů a algoritmy sledování objektů v řídicím systému.
+
+\section{Konfigurace kamery a projektu v prostředí AS}
+\subsection{Přidávání kamerového modulu a komponentů}
+Vytváření nového projektu nedává smysl, pokud je již k dispozici funkční projekt s konfigurací PLC z bakalářské práce~\cite{kolega_bp}.
+
+Do tohoto projektu byla přidána skutečná fyzická kamera \texttt{VSC122T25.051P-000} na sběrnici POWERLINK, je třeba si všimnout, že v projektu je nastaven automaticky identifikační uzel kamery na 1, toto je možné změnit buď programově nebo fyzicky na těle kamery. Pomocí otočných hexadecimálních přepínačů přímo na těle kamery bylo nastaveno číslo uzlu (\textit{Node Number}) na hodnotu 1, shodně s konfigurací stanice ve stromu \textit{Physical View}. Pouze až tehdy po tvrdém restartu napájení kamera přejde z inicializačního stavu \texttt{PRE\_OPERATIONAL} do cyklického režimu \texttt{OPERATIONAL}. 
+
+Pro vytvoření konfiguračních souborů kamery je nutné mít nainstalován balíček \textit{mapp Vision}, ten se instaluje stejně jako jiné balíčky přes \textit{Tools $\rightarrow$ Upgrades $\rightarrow$ Technology Packages}. Po instalaci balíčku je možné již přidat jako první modul \texttt{Vision settings}, následně modul \texttt{Vision component} a nakonec modul \texttt{Vision application}. Všechny tři moduly je nutné propojit s kamerou, první krok v záložce \textit{Physical View} kliknutím pravým tlačítkem myši na kameru, otevřeme položku \textit{Configuration}, zde vybereme záložku \textit{Reference $\rightarrow$ Vision Component Reference} a zvolíme nově vytvořený komponent, v našem případě \texttt{Cam1}. Názorněji na obrázku \ref{fig:comp_cam_set}.
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=1\textwidth]{obrazky/kamera/nastaveni_component_cam.png}
+    \caption{Propojení kamery s komponentem \texttt{Cam1}}
+    \label{fig:comp_cam_set}
+\end{figure}
+
+Zpátky v \textit{Configuration View} otevřením komponentu \texttt{Cam1} otevřeme okno, kde je propojíme vytvořenou aplikaci kamery v položce \textit{Cam1 $\rightarrow$ Vision Application} v našem případě zvolíme \texttt{ViApplication}. Otevřením této aplikace uvidíme, že již obsahuje funkci \texttt{ImageAcquisition}, k této funkci je nutné přidat jakoukoliv podporovanou funkci z \textit{Toolbox}, např. funkci \texttt{Blob}.
+Funkci lze přidat vstupy a výstupy manuálně a nebo automaticky pravým kliknutím na funkci \texttt{Blob} a volbou \textit{Autoconnect and naming}.
+Bez nadefinované nové funkce mimo \textit{ImageAcquisition}, by kamera nenaběhla, a program by skončil chybou. 
+\subsection{Nastavení komunikace kamery s PLC}
+Kamera komunikuje s PLC po sběrnici \textit{POWERLINK}. V záložce \textit{Physical View $\rightarrow$ PLK $\rightarrow$ Configuration $\rightarrow$ Operating mode} nastavujeme \texttt{MTU size} velikost rozsahu POWERLINK datového rámce, dle doporučených hodnot parametru nastavíme 1500. Dále v \textit{Operating mode $\rightarrow$ Ethernet parameters$\rightarrow$ Redundant parameter $\rightarrow$ Mode} nastavíme IP adresu na \texttt{192.168.200.240} a masku sítě na \texttt{255.255.255.0}, tato adresa je rovněž doporučena. Dalším důležitým parametrem je \texttt{Cycle time}, tento parametr musí mít nastavenou stejnou hodnotu jako PLC v \textit{X20EM0613 $\rightarrow$ Timing $\rightarrow$ System timer} parametry \textit{Cycle time of interface} a \textit{System tick}, které jsou nastaveny na \SI{2000}{ \micro\second}. Všechna nastavení provedena v konfiguraci POWERLINKU jsou ukázána na obrázku \ref{fig:sys_cycle_plk}.  
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=1\textwidth]{obrazky/kamera/nastaveni_plk_systemtick.png}
+    \caption{Nastavení rychlosti cyklů POWERLINKU a PLC}
+    \label{fig:sys_cycle_plk}
+\end{figure}
+\subsection{Zprovoznení mapp Vision HMI}
+Pro pořizování snímku, testování nastavení nebo případně ostření a nastavení expozice, musí být funkční \textit{Mapp Vision HMI}, které je třeba ještě správně nastavit před používáním. 
+
+\section{Konfigurace SSL/TLS certifikátů}
+Zabezpečená komunikace přes protokol HTTPS
+využívá vlastní podepsaný certifikát generovaný řídicím systémem. Tento certifikát je nejprve nutné vygenerovat. .... Olivere zde se rozepiš
+\section{Optické nastavení a geometrická kalibrace kamery}
+Před zprovozněním ..... musi byt vygeneroany SSL konfigurace... blabla
+Aby kamera vracela souřadnice objektů přímo v reálných milimetrech namísto obrazových pixelů a kompenzovala zkreslení objektivu, musí být provedena kalibrace, důvody a následky jsou podrobněji vysvětleny v \ref{sec:optika_kalibrace}. Proto byla provedena kalibrace kamery pomocí kalibrační mřížky \textit{VCPS0600A.A-000.cpd}. Tato mřížka obsahuje celkem pět identifikačních bodů, díky kterým kamera ví, jaká je orientace mřížky, a je nezbytné zahrnou ve snímku alespoň dva z pěti identifikačních bodů. 
+Kameru před kalibrací je vhodné znovu zaostřit a nastavit správný expoziční čas. Pro zjednodušení je tento krok vykonán kamerou automaticky, která ostří na položenou kalibrační mřížku na páse. Tato mřížka je z důvodu velikosti pozicována tak, že kladná osa mřížky směřuje ve směru pohybu dopravníkového pásu. 
+
+Získané parametry, namapujeme na vstup kamery, aby se po každém restartování znovu načetly do paměti, a nebylo potřeba zaostřit kameru znovu a znovu zkalibrovat. Pro toto mapování jsou vytvořené proměnné, které mají nastavenou defaultní hodnotu jako změřené hodnoty. Změřené parametry jsou v tabulce \ref{tab:mapovani_kamera1}.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Mapování řídicích parametrů kamery v programu \texttt{Kamera1}}
+    \label{tab:mapovani_kamera1}
+    \begin{tabular}{lll}
+        \hline
+        \textbf{Mapovaná proměnná kamery} & \textbf{Proměnná v programu \texttt{kamera1}} & \textbf{Defaultní hodnota} \\
+        \hline
+        \texttt{GainLevel} & \texttt{do\_Gain} & $1$ \\
+        \texttt{ExposureTime} & \texttt{do\_Exposure} & \SI{549.37}{\micro\second} \\
+        \texttt{Focus} & \texttt{do\_Focus} & \SI{632.77}{mm} \\
+        \hline
+    \end{tabular}
+\end{table}
+
+\begin{enumerate}
+    \item \textbf{Ladění expozice a ostření:} Byl nastaven expoziční čas (\textit{Exposure Time}) a intenzita integrovaného osvětlení tak, aby byl dosažen vysoký kontrast mezi tmavými značkami kalibrační mřížky a povrchem dopravníku bez vzniku přesvícených odlesků. Toho bylo dosaženo automatickým nastavením expozice dle manuálního výběru oblasti zájmu, která byla zvolena v oblasti kalibrační mřížky, tím se zároveň automaticky nastavila ostřící vzdálenost objektivu. Tyto parametry byly následně uloženy do proměnných, které jsou namapované na vstup kamery. Tyto parametry jsou uloženy a pokud se s kamerou nikterak nepohybuje a nemění osvětlení, není třeba je znovu nastavovat. 
+    \item \textbf{Orientace kalibrační mřížky:} Vzhledem k rozměrovým dispozicím dopravníkového pásu a dostupné kalibrační mřížce nebylo možné ustavit mřížku delší stranou podél osy~$Y$, tedy souhlasně s osou~$Y$ kamery. Kalibrační mřížka byla proto položena naplocho do pracovní roviny pásu ($Z = 0$) tak, aby její kladná osa~$+X$ směřovala rovnoběžně se směrem pohybu dopravníku a osa~$Y$ napříč pásem.
+    \item \textbf{Vyhodnocení kvality kalibrace:} Získané parametry kalibrace (shrnuté v tabulce~\ref{tab:kalibrace}) potvrdily plné pokrytí zorného pole snímače ($\text{FOV} = 1.00$) a průměrnou reprojekční chybu $\text{Mean error} = \SI{0.35}{px}$, což při daném rozlišení a pracovní vzdálenosti odpovídá reálné odchylce v řádu setin milimetru (cca \SI{0.07}{mm}). Nízká hodnota ukazatele \textit{Tilt quality} byla záměrně akceptována, neboť snímané podložky se pohybují v jediné rovinné hladině dopravníku a nevyžadují prostorovou hloubkovou rekonstrukci.
+    \item \textbf{Napojení na aplikace kamery:} Vytvořená kalibrace byla následně přiřazena jako referenční souřadný systém přímo do parametrů vyhodnocovacích funkcí např. \textit{Blob}, čímž se výstupní souřadnice \texttt{PosX} a \texttt{PosY} přepnuly do jednotek pixelů do jednotek milimetru v souřadném systému.
+\end{enumerate}
+
+\begin{table}[htbp]
+    \centering
+    \caption{Dosažené parametry geometrické kalibrace kamery \texttt{VSC122T25.051P-000}}
+    \label{tab:kalibrace}
+    \begin{tabular}{llp{7.5cm}}
+        \hline
+        \textbf{Parametr} & \textbf{Hodnota} & \textbf{Význam pro aplikaci} \\
+        \hline
+        FOV & $1.00$ & Maximální pokrytí zorného pole kamery kalibračními body. \\
+        Mean error & \SI{0.35}{px} & Průměrná reprojekční chyba odpovídající odchylce pod \SI{0.1}{mm}. \\
+        Tilt quality & $0.017$ & Nízký prostorový náklon; plně postačující pro rovinný pohyb na pásu. \\
+        \hline
+    \end{tabular}
+\end{table}
+
+% Misto pro vlozeni obrazku kalibracni mrizky se souradnym krizem z Automation Studio:
+% \begin{figure}[htbp]
 %     \centering
-%     \includegraphics[width=0.9\linewidth]{obrazky/schema_zapojeni.png}
-%     \caption{Blokové a elektrické schéma zapojení řídicího systému dopravníku}
-%     \label{fig:schema_zapojeni}
+%     \includegraphics[width=0.8\textwidth]{obrazky/kalibrace_mrizka.png}
+%     \caption{Náhled geometrické kalibrace s vyznačeným počátkem a orientací os $X, Y$}
+%     \label{fig:kalibrace}
 % \end{figure}
+
+\section{Detekce předmětů a sledování objektů metodou virtuální linie}
+
+Pro vlastní rozpoznávání předmětů byla ve \textit{Vision Application} nakonfigurována oblast zájmu (\textit{ROI -- Region of Interest}) omezující zpracování pouze na pracovní plochu dopravníku a funkce \textit{Blob} (princip prahování jasu a extrakce příznaků viz kapitola~X / \textit{B\&R Automation Help}). Jako základní předmět snadno rozlišitelný od dopravního pásu byla zvolena podložka pod matice o průměru \SI{25}{mm} v pozinkované povrchové úpravě.   
+
+Vzhledem k tomu, že při průjezdu jedné podložky zorným polem kamery dochází k jejímu zachycení na více po sobě jdoucích snímcích, bylo nutné v PLC zamezit vícenásobnému započítání téhož kusu. Řešení bylo implementováno v jazyce \textit{Struktorovaném textu} v cyklické části programu pomocí dvou hlavních mechanismů:
+
+\begin{itemize}
+    \item \textbf{Stavový handshake spouštění snímků:} Při aktivním signálu \texttt{butBlobEn} program stav kamery (\texttt{ImgAcqReady}) a nepřítomnost probíhajícího zpracování (\texttt{ImgProcActive}). Po nastavení povelu \texttt{Trigger} vyčká na potvrzení přijetí snímku změnou čítače \texttt{AccAcquisitions}, následně \texttt{Trigger} opět nastaví do false. Nová data jsou vyhodnocena v okamžiku inkrementace čítače dokončených snímků \texttt{ComAcquisitions}.
+    \item \textbf{Metoda virtuální příčné linie:} V souladu s orientací kalibrační mřížky je sledován posun těžiště podložky podél osy~$X$. Program si uchovává přepočtenou souřadnici těžiště z předchozího snímku (\texttt{PrevPosX}) a porovnává ji s aktuální hodnotou (\texttt{CurPosX}). Jakmile těžiště podložky překročí předem definovanou hranici \texttt{VirLineX} (splnění podmínky \texttt{PrevPosX < VirLineX} a současně \texttt{CurPosX >= VirLineX}), vygeneruje se na dobu jednoho cyklu PLC impulz \texttt{ObjCaptured := TRUE}. V tentýž okamžik se uloží zachycené souřadnice \texttt{CapPosX}, \texttt{CapPosY} a úhel natočení \texttt{CapAng} pro předání řídicímu systému Delta robota.
+\end{itemize}
+
+\begin{comment}
+\begin{lstlisting}[caption={Cyklický algoritmus řízení kamery a detekce průchodu virtuální linií v jazyce ST},label={lst:vision_cyclic}]
+PROGRAM _CYCLIC
+    ObjCaptured := FALSE;
+    gVision.Blob.Enable := butBlobEn;
+
+    IF butBlobEn THEN
+        // 1. Handshake automatickeho spousteni kamery
+        IF gVision.Cam.ImgAcqReady AND NOT gVision.Cam.ImgProcActive AND NOT gVision.Cam.Trigger THEN
+            gVision.Cam.Trigger := TRUE;
+        END_IF;
+
+        IF gVision.Cam.AccAcquisitions <> LastAccAcq THEN
+            gVision.Cam.Trigger := FALSE;
+            LastAccAcq := gVision.Cam.AccAcquisitions;
+        END_IF;
+
+        // 2. Vyhodnoceni vysledku Blobu a prechodu pres virtualni linii v ose X
+        IF gVision.Cam.ComAcquisitions <> LastCompAcq THEN
+            LastCompAcq := gVision.Cam.ComAcquisitions;
+
+            IF gVision.Blob.NumResults > 0 THEN
+                CurPosX := DINT_TO_REAL(gVision.Blob.PosX) * 0.01;
+
+                IF HasPrevPos AND (PrevPosX < VirLineX) AND (CurPosX >= VirLineX) THEN
+                    CapPosX := CurPosX;
+                    CapPosY := DINT_TO_REAL(gVision.Blob.PosY) * 0.01;
+                    CapAng  := INT_TO_REAL(gVision.Blob.Orientation) * 0.01;
+                    ObjCaptured := TRUE;
+                END_IF;
+
+                PrevPosX := CurPosX;
+                HasPrevPos := TRUE;
+            ELSE
+                HasPrevPos := FALSE;
+            END_IF;
+        END_IF;
+    ELSE
+        gVision.Cam.Trigger := FALSE;
+        HasPrevPos := FALSE;
+    END_IF;
+END_PROGRAM
+\end{lstlisting}
+
+\end{comment}
+\section{Ovládání DeltaBotu přes HMI}
+\label{sec:ovladani_hmi}
+
+Původní vizualizace na operátorském panelu byla převzata z předchozího řešení projektu s Deltabotem (viz kapitola~\ref{sec:SW_deltabot}, podrobněji~\cite{kolega_bp}) a v prostředí B\&R Automation Studio byla rozšířena v technologii \textit{mapp View} tak, aby umožňovala plnohodnotnou obsluhu i diagnostiku nově integrovaného kamerového systému s dopravníovým pásem pro navazující úlohy.
+
+\subsection{Architektura komunikace a zprovoznění panelu}
+
+Komunikace mezi vizualizací \textit{mapp View} běžící na operátorském panelu a řídicím programem v PLC probíhá prostřednictvím protokolu OPC~UA a webového serveru HMI (teoretický princip komunikace OPC~UA viz kapitola~X). Při nasazování upraveného projektu na fyzický panel bylo nutné vyřešit časovou synchronizaci a zabezpečení přenosu:
+
+\begin{itemize}
+    \item \textbf{Synchronizace systémového času:} Při prvotním navázání spojení mezi HMI a PLC docházelo k chybovým hlášením z důvodu rozdílného systémového času obou zařízení. Problém byl odstraněn sjednocením časové zóny a nastavením časové synchronizace prostřednictvím protokolu SNTP.
+    \item \textbf{Správa SSL/TLS certifikátů:} Zabezpečená komunikace přes protokol HTTPS využívá vlastní podepsaný (\textit{self-signed}) certifikát generovaný řídicím systémem. Po sjednocení systémového času se aktuální čas panelu dostal do intervalu platnosti tohoto certifikátu, čímž bylo odstraněno varování prohlížeče HMI při startu vizualizace.
+\end{itemize}
+
+\subsection{Provedené úpravy uživatelského rozhraní}
+
+Stávající obrazovky určené pro základní ovládání Deltabotu jako je: volba provozního režimu, referencování os, výběr programu a spuštění pohybu podle~\cite{kolega_bp}, byly doplněny o prvky pro řízení dopravníkového pásu, ovládání kamery se zpětnou vazbou. Tyto prvky byly přidány do nové obrazovky, která je dostupná v liště obrazovek. Vzhled obrazovky je možné vidět na obrázku~\ref{fig:hmi_ovladani}. Pro zvýšení přehlednosti HMI a jednoduchosti ovládání, je využit předchystaný motiv od B\&R. Detailní postup vytvoření vizualizace a jejího propojení s PLC je popsán v bakalářské práci~\cite{kolega_bp}.  
+Popis hlavních funkcí a ovládacích prvků je následující:
+\begin{enumerate}
+    \item \textbf{Ovládání dopravníku:} Na obrazovce byly vyvedeny ovládací prvky pro zapnutí/vypnutí pásu, start/stop pohybu a zvýšení a snížení rychlosti. Tyto prvky jsou obousměrně navázány přes OPC-UA tabulku namapovaných proměnných ovládaných z HMI na řídicí proměnné v PLC, které následně generují povely pro bezdrátový přenos do dopravníku. Pro správné fungování je třeba proměnné aktivovat a nastavit pro každou z proměnných \textit{Access Level} oprávnění \textit{Read/Write}. Mapovací tabulka je na obrázku \ref{fig:opcua_map}.
+    \item \textbf{Ovládání detekce objektů:} Na hlavní ovládací obrazovku byl doplněn přepínací prvek, jehož stav je obousměrně navázán přes mapovací tabulku OPC~UA na řídicí proměnnou \texttt{butBlobEn} v PLC. Obsluha tímto prvkem aktivuje či deaktivuje funkci \textit{Blob} i automatické cyklické spouštění snímků kamery. Při vypnutí funkce dojde k uvolnění spouště kamery pro přímý přístup ke kameře z prostředí \textit{mapp Vision}, a jeho HMI, k ručnímu nastavení parametrů expozice, ostření a případnému ladění funkcí. 
+    \item \textbf{Zobrazení zpětné vazby z kamery:} Na obrazovce je vyveden stav funkce \textit{Blob}, a souřadnice těžiště posledního zachyceného objektu, tedy přepočtené souřadnice předmětu v milimetrech při průchodu virtuální linií~\texttt{CapPosX/Y}.
+\end{enumerate}
+
+
+
+
+%% obrazek HMI s ovladanim kamery a dopravniku
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.95\textwidth]{obrazky/hmi/conv_cam.png}
+    \caption{Upravené uživatelské rozhraní HMI s ovládáním kamerového systému}
+    \label{fig:hmi_ovladani}
+\end{figure}
+%% obrazek tabulky OPC-UA
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=1\textwidth]{obrazky/hmi/opcUaCsMap.png}
+    \caption{Mapovací tabulka OPC-UA \texttt{OpcUaCsMap.uad}}
+    \label{fig:opcua_map}
+\end{figure}
